@@ -1,0 +1,15 @@
+[package]
+name = "lad"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+nix = { version = "0.32.0", features = ["user", "fs"] }
+rpassword = "8.0.0"
+yescrypt = { version = "0.1", features = ["password-hash"] }
+
+[profile.release]
+panic = "abort"
+overflow-checks = true
+lto = true
+strip = true
