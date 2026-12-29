@@ -3,14 +3,15 @@
 use nix::sys::stat::{Mode, umask};
 use nix::unistd::{Gid, Uid, User, getuid, setgroups, setresgid, setresuid};
 use std::{
-    env, error::Error, fs, os::unix::process::CommandExt, process::Command, thread, time::Duration,
+    env, error::Error, ffi::OsStr, fs, os::unix::process::CommandExt, process::Command, thread,
+    time::Duration,
 };
 use yescrypt::{PasswordVerifier, Yescrypt};
 
 const ALLOWED_UIDS: &[u32] = &[1000];
 const PATH: &str = "/run/current-system/sw/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const FAIL_DELAY: Duration = Duration::from_secs(2);
-const USAGE: &str = "usage: lad COMMAND [ARG]...";
+const USAGE: &str = "usage: lad [VAR=VALUE...] COMMAND [ARG]...";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let uid = getuid();
@@ -19,7 +20,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let mut args = env::args_os().skip(1);
-    let program = args.next().ok_or(USAGE)?;
+    let mut envs: Vec<(String, String)> = Vec::new();
+    let program = loop {
+        let arg = args.next().ok_or(USAGE)?;
+        match env_assignment(&arg) {
+            Some(assignment) => envs.push(assignment),
+            None => break arg,
+        }
+    };
     if program == "-h" || program == "--help" {
         println!("{USAGE}");
         return Ok(());
@@ -34,9 +42,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     setresuid(root, root, root)?;
     umask(Mode::from_bits_truncate(0o022));
 
-    let error = Command::new(program)
-        .args(args)
-        .env_clear()
+    let mut command = Command::new(program);
+    command.args(args).env_clear();
+    for (name, value) in envs {
+        command.env(name, value);
+    }
+
+    let error = command
         .env("PATH", PATH)
         .env("HOME", "/root")
         .env("USER", "root")
@@ -44,6 +56,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         .exec();
 
     Err(error.into())
+}
+
+fn env_assignment(arg: &OsStr) -> Option<(String, String)> {
+    let text = arg.to_str()?;
+    let (name, value) = text.split_once('=')?;
+    if name.is_empty() || text.contains('\0') {
+        return None;
+    }
+    Some((name.to_string(), value.to_string()))
 }
 
 fn authenticate(uid: Uid) -> Result<(), Box<dyn Error>> {

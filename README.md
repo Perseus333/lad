@@ -7,7 +7,11 @@ No config, no PAM, no session caching, no logging.
 
 ## Usage
 
-    lad COMMAND [ARG]...
+    lad [VAR=VALUE...] COMMAND [ARG]...
+
+Leading `VAR=VALUE` arguments are passed to the command. The caller's
+environment is never inherited, and `PATH`, `HOME`, `USER` and `TERM`
+cannot be overridden. `-h`/`--help` prints the usage line.
 
 ## Install
 

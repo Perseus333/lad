@@ -38,7 +38,7 @@ fn no_arguments_prints_usage_and_exits_nonzero() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("usage: lad COMMAND [ARG]..."),
+        stderr.contains("usage: lad [VAR=VALUE...] COMMAND [ARG]..."),
         "stderr was: {stderr}"
     );
 }
@@ -74,7 +74,7 @@ fn help_flags_print_usage_and_exit_zero() {
         assert!(out.status.success(), "{flag}");
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
-            "usage: lad COMMAND [ARG]...\n",
+            "usage: lad [VAR=VALUE...] COMMAND [ARG]...\n",
             "{flag}"
         );
         assert!(out.stderr.is_empty(), "{flag}");
@@ -91,7 +91,7 @@ fn help_flag_ignores_extra_arguments() {
     assert!(out.status.success());
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
-        "usage: lad COMMAND [ARG]...\n"
+        "usage: lad [VAR=VALUE...] COMMAND [ARG]...\n"
     );
 }
 
@@ -106,6 +106,50 @@ fn help_flag_after_the_program_is_not_parsed() {
     let out = run(&["sh", "-h"]);
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(!stdout.contains("usage: lad"), "stdout was: {stdout}");
+}
+
+#[test]
+fn assignments_before_help_still_print_usage() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    for args in [
+        vec!["FOO=bar", "-h"],
+        vec!["FOO=bar", "A=b=c", "--help"],
+    ] {
+        let out = run(&args);
+        assert!(out.status.success(), "{args:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "usage: lad [VAR=VALUE...] COMMAND [ARG]...\n"
+        );
+    }
+}
+
+#[test]
+fn assignment_without_command_is_a_usage_error() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    let out = run(&["FOO=bar"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr)
+        .contains("usage: lad [VAR=VALUE...] COMMAND [ARG]..."));
+}
+
+#[test]
+fn empty_assignment_name_is_treated_as_the_program() {
+    // "=bar" is not an assignment, so it is the program name; auth fails
+    // first on an unprivileged run, and lad's help must not appear.
+    if !ALLOWED_UIDS.contains(&uid()) || uid() == 0 {
+        return;
+    }
+
+    let out = run(&["=bar"]);
+    assert!(!out.status.success());
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("usage: lad"));
 }
 
 #[test]
@@ -137,7 +181,7 @@ fn command_name_does_not_change_behaviour() {
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("usage: lad COMMAND"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("usage: lad [VAR=VALUE...] COMMAND"));
 }
 
 #[test]

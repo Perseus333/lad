@@ -2,6 +2,8 @@
 //! /etc/shadow on mainstream Linux distributions.
 
 use super::*;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
 
 const PASSWORD: &[u8] = b"password";
 
@@ -119,4 +121,74 @@ fn rejects_hash_with_corrupted_body() {
 #[test]
 fn handles_non_ascii_password() {
     assert!(!verify_password(SHA512CRYPT, "pässwörd".as_bytes()));
+}
+
+#[test]
+fn parses_env_assignment() {
+    assert_eq!(
+        env_assignment(OsStr::new("FOO=bar")),
+        Some(("FOO".to_string(), "bar".to_string()))
+    );
+}
+
+#[test]
+fn env_assignment_keeps_equals_in_value() {
+    assert_eq!(
+        env_assignment(OsStr::new("OPTS=a=b=c")),
+        Some(("OPTS".to_string(), "a=b=c".to_string()))
+    );
+}
+
+#[test]
+fn env_assignment_allows_empty_value() {
+    assert_eq!(
+        env_assignment(OsStr::new("FOO=")),
+        Some(("FOO".to_string(), String::new()))
+    );
+}
+
+#[test]
+fn env_assignment_allows_spaces_in_name_and_value() {
+    assert_eq!(
+        env_assignment(OsStr::new("A B=hello world")),
+        Some(("A B".to_string(), "hello world".to_string()))
+    );
+}
+
+#[test]
+fn rejects_empty_name() {
+    assert_eq!(env_assignment(OsStr::new("=bar")), None);
+    assert_eq!(env_assignment(OsStr::new("=")), None);
+}
+
+#[test]
+fn rejects_args_without_equals() {
+    for arg in ["id", "-h", "--help", "sh", "a", ""] {
+        assert_eq!(env_assignment(OsStr::new(arg)), None, "{arg}");
+    }
+}
+
+#[test]
+fn rejects_non_utf8_assignment() {
+    let arg = OsString::from_vec(vec![b'F', b'O', b'O', b'=', 0xff, 0xfe]);
+    assert_eq!(env_assignment(&arg), None);
+    let arg = OsString::from_vec(vec![0xff, b'=', b'1']);
+    assert_eq!(env_assignment(&arg), None);
+}
+
+#[test]
+fn rejects_nul_bytes_in_name_or_value() {
+    assert_eq!(env_assignment(OsStr::new("FOO=a\0b")), None);
+    assert_eq!(env_assignment(OsStr::new("FO\0O=bar")), None);
+    assert_eq!(env_assignment(OsStr::new("FOO=\0")), None);
+}
+
+#[test]
+fn assignment_of_fixed_var_is_still_parsed_as_assignment() {
+    // The fixed PATH/HOME/USER/TERM are applied after user assignments, so
+    // they win at exec time; parsing itself does not special-case them.
+    assert_eq!(
+        env_assignment(OsStr::new("PATH=/tmp")),
+        Some(("PATH".to_string(), "/tmp".to_string()))
+    );
 }
