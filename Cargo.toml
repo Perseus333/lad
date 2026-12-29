@@ -2,6 +2,10 @@
 name = "lad"
 version = "0.1.0"
 edition = "2021"
+description = "Minimal setuid-root privilege escalator"
+license = "MIT"
+repository = "https://github.com/Perseus333/lad"
+readme = "README.md"
 
 [dependencies]
 nix = { version = "0.32.0", features = ["user", "fs"] }

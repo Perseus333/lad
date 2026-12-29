@@ -1,5 +1,5 @@
 {
-  description = "lad dev env";
+  description = "lad - minimal setuid-root escalator";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -8,8 +8,23 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+      version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package.version;
     in
     {
+      packages.${system}.default = pkgs.rustPlatform.buildRustPackage {
+        pname = "lad";
+        inherit version;
+        src = ./.;
+        cargoLock.lockFile = ./Cargo.lock;
+        meta = {
+          description = "Minimal setuid-root privilege escalator";
+          homepage = "https://github.com/Perseus333/lad";
+          license = pkgs.lib.licenses.mit;
+          mainProgram = "lad";
+          platforms = pkgs.lib.platforms.linux;
+        };
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           rustc
@@ -18,5 +33,17 @@
           rustfmt
         ];
       };
+
+      nixosModules.default =
+        { ... }:
+        {
+          security.wrappers.lad = {
+            source = "${self.packages.${system}.default}/bin/lad";
+            owner = "root";
+            group = "wheel";
+            permissions = "u+rwx,g+x";
+            setuid = true;
+          };
+        };
     };
 }
