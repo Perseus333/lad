@@ -1,0 +1,115 @@
+//! Process-level tests for the built `lad` binary.
+//!
+//! These run the real executable, so they cover argument handling and the
+//! pre-authentication checks exactly as a user would see them.
+
+use std::os::unix::fs::MetadataExt;
+use std::process::Command;
+
+const ALLOWED_UIDS: &[u32] = &[1000];
+
+fn binary() -> &'static str {
+    env!("CARGO_BIN_EXE_lad")
+}
+
+fn uid() -> u32 {
+    // The owner of a file we create is our effective uid.
+    static UID: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *UID.get_or_init(|| {
+        let path = std::env::temp_dir().join(format!("lad-cli-uid-{}", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let uid = std::fs::metadata(&path).unwrap().uid();
+        let _ = std::fs::remove_file(&path);
+        uid
+    })
+}
+
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(binary()).args(args).output().expect("spawn lad")
+}
+
+#[test]
+fn no_arguments_prints_usage_and_exits_nonzero() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return; // the usage error is only reachable after the uid check
+    }
+
+    let out = run(&[]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("usage: lad COMMAND [ARG]..."),
+        "stderr was: {stderr}"
+    );
+}
+
+#[test]
+fn no_arguments_writes_nothing_to_stdout() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    let out = run(&[]);
+    assert!(out.stdout.is_empty());
+}
+
+#[test]
+fn failure_exit_code_is_nonzero_and_stable() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    let out = run(&[]);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn non_allowed_uid_is_rejected_before_usage() {
+    if ALLOWED_UIDS.contains(&uid()) {
+        return; // only meaningful when the runner is not allowlisted
+    }
+
+    let out = run(&[]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not allowed"));
+}
+
+#[test]
+fn command_name_does_not_change_behaviour() {
+    // The error message is fixed and does not echo argv[0], so calling the
+    // binary through a differently named symlink must not change output.
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    let dir = std::env::temp_dir().join(format!("lad-cli-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let link = dir.join("esc");
+    std::os::unix::fs::symlink(binary(), &link).unwrap();
+
+    let out = Command::new(&link).output().expect("spawn symlink");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("usage: lad COMMAND"));
+}
+
+#[test]
+fn unprivileged_invocation_fails_before_prompting() {
+    // When lad is not installed setuid (as in `cargo test`), reading
+    // /etc/shadow fails with EACCES. It must fail there, before prompting or
+    // touching privileges.
+    if !ALLOWED_UIDS.contains(&uid()) || uid() == 0 {
+        return;
+    }
+
+    let out = run(&["id"]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("Permission denied"),
+        "stderr was: {stderr}"
+    );
+    assert!(out.stdout.is_empty());
+}

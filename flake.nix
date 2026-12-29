@@ -16,6 +16,9 @@
         inherit version;
         src = ./.;
         cargoLock.lockFile = ./Cargo.lock;
+        # Tests exercise the fixed system PATH and /etc/passwd, which do not
+        # exist in the build sandbox. Run them on the host with `cargo test`.
+        doCheck = false;
         meta = {
           description = "Minimal setuid-root privilege escalator";
           homepage = "https://github.com/Perseus333/lad";
