@@ -53,12 +53,20 @@ fn authenticate(uid: Uid) -> Result<(), Box<dyn Error>> {
 
     let password = rpassword::prompt_password("Password: ")?;
 
-    if Yescrypt::default()
-        .verify_password(password.as_bytes(), hash)
-        .is_err()
-    {
+    if !verify_password(hash, password.as_bytes()) {
         thread::sleep(FAIL_DELAY);
         return Err("authentication failed".into());
     }
     Ok(())
 }
+
+fn verify_password(hash: &str, password: &[u8]) -> bool {
+    if hash.starts_with("$y$") {
+        Yescrypt::default().verify_password(password, hash).is_ok()
+    } else {
+        pwhash::unix::verify(password, hash)
+    }
+}
+
+#[cfg(test)]
+mod tests;
