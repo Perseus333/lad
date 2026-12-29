@@ -9,9 +9,9 @@ No config, no PAM, no session caching, no logging.
 
     lad [VAR=VALUE...] COMMAND [ARG]...
 
-Leading `VAR=VALUE` arguments are passed to the command. The caller's
-environment is never inherited, and `PATH`, `HOME`, `USER` and `TERM`
-cannot be overridden. `-h`/`--help` prints the usage line.
+Leading `VAR=VALUE` arguments are passed to the command, overriding defaults.
+The caller's environment is never inherited; `PATH`, `HOME`, `USER` and
+`TERM` default to fixed values. `-h`/`--help` prints the usage line.
 
 ## Install
 

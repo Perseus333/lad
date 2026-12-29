@@ -245,8 +245,8 @@ fn rejects_nul_bytes_in_name_or_value() {
 
 #[test]
 fn assignment_of_fixed_var_is_still_parsed_as_assignment() {
-    // The fixed PATH/HOME/USER/TERM are applied after user assignments, so
-    // they win at exec time; parsing itself does not special-case them.
+    // The fixed PATH/HOME/USER/TERM are applied before user assignments, so
+    // user assignments win at exec time; parsing itself does not special-case them.
     assert_eq!(
         env_assignment(OsStr::new("PATH=/tmp")),
         Some(("PATH".to_string(), "/tmp".to_string()))

@@ -40,20 +40,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     setresuid(root, root, root)?;
     umask(Mode::from_bits_truncate(0o022));
 
-    let mut command = Command::new(program);
-    command.args(args).env_clear();
-    for (name, value) in envs {
-        command.env(name, value);
-    }
-
-    let error = command
+    Err(Command::new(program)
+        .args(args)
+        .env_clear()
         .env("PATH", PATH)
         .env("HOME", "/root")
         .env("USER", "root")
         .env("TERM", "xterm-256color")
-        .exec();
-
-    Err(error.into())
+        .envs(envs)
+        .exec()
+        .into())
 }
 
 fn env_assignment(arg: &OsStr) -> Option<(String, String)> {
