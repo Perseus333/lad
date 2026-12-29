@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let mut args = env::args_os().skip(1);
-    let mut envs: Vec<(String, String)> = Vec::new();
+    let mut envs = Vec::new();
     let program = loop {
         let arg = args.next().ok_or(USAGE)?;
         match env_assignment(&arg) {
