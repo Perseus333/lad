@@ -3,14 +3,12 @@
 use nix::sys::stat::{Mode, umask};
 use nix::unistd::{Gid, Uid, User, getuid, setgroups, setresgid, setresuid};
 use std::{
-    env, error::Error, ffi::OsStr, fs, os::unix::process::CommandExt, process::Command, thread,
-    time::Duration,
+    env, error::Error, ffi::OsStr, fs, os::unix::process::CommandExt, process::Command,
 };
 use yescrypt::{PasswordVerifier, Yescrypt};
 
 const ALLOWED_UIDS: &[u32] = &[1000];
 const PATH: &str = "/run/current-system/sw/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-const FAIL_DELAY: Duration = Duration::from_secs(2);
 const USAGE: &str = "usage: lad [VAR=VALUE...] COMMAND [ARG]...";
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -80,7 +78,6 @@ fn authenticate(uid: Uid) -> Result<(), Box<dyn Error>> {
     let password = rpassword::prompt_password("Password: ")?;
 
     if !verify_password(hash, password.as_bytes()) {
-        thread::sleep(FAIL_DELAY);
         return Err("authentication failed".into());
     }
     Ok(())

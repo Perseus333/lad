@@ -77,9 +77,8 @@ def run_lad(args, password=PASSWORD, env=None, cwd="/tmp", uid=None, gid=None, g
     if status is None:
         _, status = os.waitpid(pid, 0)
     os.close(fd)
-    elapsed = time.monotonic() - start
     text = output.decode(errors="replace").replace("\r\n", "\n")
-    return os.waitstatus_to_exitcode(status), text, elapsed
+    return os.waitstatus_to_exitcode(status), text
 
 
 def check(cond, msg):
@@ -112,7 +111,7 @@ def main():
         "TERM": "vt100",
         "LAD_LEAK": "yes",
     }
-    code, out, _ = run_lad(
+    code, out = run_lad(
         ["PATH=/tmp", "HOME=/tmp", "USER=alice", "TERM=dumb", "FOO=bar",
          "sh", "-c", script, "sh", "A=arg"],
         env=env,
@@ -132,30 +131,29 @@ def main():
     with open("/tmp/evil/id", "w") as f:
         f.write("#!/bin/sh\necho EVIL\n")
     os.chmod("/tmp/evil/id", 0o755)
-    code, out, _ = run_lad(["id", "-u"], env={"PATH": "/tmp/evil"})
+    code, out = run_lad(["id", "-u"], env={"PATH": "/tmp/evil"})
     check(code == 0, "fixed PATH lookup failed: %r %s" % (code, out))
     check("EVIL" not in out and "0" in out, "used caller PATH:\n%s" % out)
 
     # Help/usage are handled before auth.
-    code, out, _ = run_lad(["--help"], password=None)
+    code, out = run_lad(["--help"], password=None)
     check(code == 0 and "usage: lad" in out and "Password:" not in out, "--help failed: %r %s" % (code, out))
-    code, out, _ = run_lad([], password=None)
+    code, out = run_lad([], password=None)
     check(code != 0 and "usage: lad" in out and "Password:" not in out, "no-args failed: %r %s" % (code, out))
 
     # Non-allowed uid is rejected before usage or prompting.
-    code, out, _ = run_lad(["--help"], user="bob", password=None)
+    code, out = run_lad(["--help"], user="bob", password=None)
     check(code != 0 and "not allowed" in out and "usage" not in out and "Password:" not in out,
           "non-allowed uid failed: %r %s" % (code, out))
 
-    # Wrong password fails, sleeps FAIL_DELAY, and does not exec the command.
+    # Wrong password fails and does not exec the command.
     marker = "/tmp/lad-should-not-exist"
     if os.path.exists(marker):
         os.unlink(marker)
-    code, out, elapsed = run_lad(["sh", "-c", "touch " + marker], password="wrong")
+    code, out = run_lad(["sh", "-c", "touch " + marker], password="wrong")
     check(code != 0, "wrong password succeeded: %r %s" % (code, out))
     check("authentication failed" in out, "missing auth failure:\n%s" % out)
     check(not os.path.exists(marker), "command ran after failed auth")
-    check(elapsed >= 1.5, "FAIL_DELAY too short: %.2fs" % elapsed)
 
     # Locked account hash fails auth and does not exec.
     shadow_path = "/etc/shadow"
@@ -174,15 +172,14 @@ def main():
             f.write("".join(changed))
         if os.path.exists(marker):
             os.unlink(marker)
-        code, out, elapsed = run_lad(["sh", "-c", "touch " + marker])
+        code, out = run_lad(["sh", "-c", "touch " + marker])
         check(code != 0 and "authentication failed" in out and not os.path.exists(marker),
               "locked hash accepted: %r %s" % (code, out))
-        check(elapsed >= 1.5, "locked hash delay too short: %.2fs" % elapsed)
 
         # Missing shadow entry fails before prompting.
         with open(shadow_path, "w") as f:
             f.write("".join(l for l in lines if not l.startswith(USER + ":")))
-        code, out, _ = run_lad(["sh", "-c", "touch " + marker], password=None)
+        code, out = run_lad(["sh", "-c", "touch " + marker], password=None)
         check(code != 0 and "no shadow entry" in out and "Password:" not in out,
               "missing shadow entry failed: %r %s" % (code, out))
         check(not os.path.exists(marker), "command ran with missing shadow entry")
@@ -190,7 +187,7 @@ def main():
         # Non-UTF-8 shadow fails closed before prompting.
         with open(shadow_path, "wb") as f:
             f.write(orig_shadow + b"\xff\n")
-        code, out, _ = run_lad(["sh", "-c", "touch " + marker], password=None)
+        code, out = run_lad(["sh", "-c", "touch " + marker], password=None)
         check(code != 0 and "Password:" not in out, "non-UTF-8 shadow failed: %r %s" % (code, out))
         check(not os.path.exists(marker), "command ran with non-UTF-8 shadow")
     finally:
@@ -198,13 +195,13 @@ def main():
             f.write(orig_shadow)
 
     # Exit status and signal status pass through exec.
-    code, out, _ = run_lad(["sh", "-c", "exit 7"])
+    code, out = run_lad(["sh", "-c", "exit 7"])
     check(code == 7, "exit status not propagated: %r %s" % (code, out))
-    code, out, _ = run_lad(["sh", "-c", "kill -TERM $$"])
+    code, out = run_lad(["sh", "-c", "kill -TERM $$"])
     check(code == -signal.SIGTERM, "signal status not propagated: %r %s" % (code, out))
 
     # exec failure is reported as an error.
-    code, out, _ = run_lad(["/nonexistent"])
+    code, out = run_lad(["/nonexistent"])
     check(code != 0 and "No such file or directory" in out,
           "exec failure not reported: %r %s" % (code, out))
 
