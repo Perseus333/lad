@@ -43,11 +43,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     Err(Command::new(program)
         .args(args)
         .env_clear()
+        .envs(envs)
         .env("PATH", PATH)
         .env("HOME", "/root")
         .env("USER", "root")
         .env("TERM", "xterm-256color")
-        .envs(envs)
         .exec()
         .into())
 }
@@ -80,11 +80,7 @@ fn authenticate(uid: Uid) -> Result<(), Box<dyn Error>> {
 }
 
 fn verify_password(hash: &str, password: &[u8]) -> bool {
-    if hash.starts_with("$y$") {
-        Yescrypt::default().verify_password(password, hash).is_ok()
-    } else {
-        pwhash::unix::verify(password, hash)
-    }
+    hash.starts_with("$y$") && Yescrypt::default().verify_password(password, hash).is_ok()
 }
 
 #[cfg(test)]

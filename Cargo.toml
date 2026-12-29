@@ -9,7 +9,6 @@ readme = "README.md"
 
 [dependencies]
 nix = { version = "0.32.0", features = ["user", "fs"] }
-pwhash = "1.0.0"
 rpassword = "8.0.0"
 yescrypt = { version = "0.1", features = ["password-hash"] }
 

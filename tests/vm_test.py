@@ -112,7 +112,8 @@ def main():
         "LAD_LEAK": "yes",
     }
     code, out = run_lad(
-        ["FOO=bar", "sh", "-c", script, "sh", "A=arg"],
+        ["PATH=/tmp", "HOME=/tmp", "USER=alice", "TERM=dumb", "FOO=bar",
+         "sh", "-c", script, "sh", "A=arg"],
         env=env,
         cwd="/tmp",
     )
@@ -125,21 +126,6 @@ def main():
     ]:
         check(line in out, "missing %r in output:\n%s" % (line, out))
 
-    # User assignments override the default PATH/HOME/USER/TERM.
-    override_script = (
-        "printf 'PATH=%s\\n' \"$PATH\";"
-        "printf 'HOME=%s\\n' \"$HOME\";"
-        "printf 'USER=%s\\n' \"$USER\";"
-        "printf 'TERM=%s\\n' \"$TERM\""
-    )
-    code, out = run_lad(
-        ["PATH=/tmp", "HOME=/tmp", "USER=alice", "TERM=dumb",
-         "/run/current-system/sw/bin/sh", "-c", override_script],
-        env=env,
-    )
-    check(code == 0, "env override exit code %r: %s" % (code, out))
-    for line in ["PATH=/tmp", "HOME=/tmp", "USER=alice", "TERM=dumb"]:
-        check(line in out, "override missing %r in output:\n%s" % (line, out))
 
     # Program lookup uses the fixed PATH, not the caller's PATH.
     os.makedirs("/tmp/evil", exist_ok=True)

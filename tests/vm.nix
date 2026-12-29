@@ -9,7 +9,7 @@ pkgs.testers.nixosTest {
     users.users.alice = {
       uid = 1000;
       isNormalUser = true;
-      hashedPassword = "$6$salt1234$Zr07alHmuONZlfKILiGKKULQZaBG6Qmf5smHCNH35KnciTapZ7dItwaCv5SKZ1xH9ydG59SCgkdtsTqVWGhk81";
+      hashedPassword = "$y$j9T$IY1OZ1fVp.nVSx16fLbYu1$jmG9G6V9KJERB1MoMAkeZ98Wrmu0itU6u5Iy9m1.bgA";
       extraGroups = [ "wheel" ];
     };
     users.users.bob = {

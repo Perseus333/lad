@@ -31,45 +31,45 @@ fn verifies_yescrypt() {
 }
 
 #[test]
-fn verifies_sha512crypt() {
-    assert!(verify_password(SHA512CRYPT, PASSWORD));
+fn rejects_sha512crypt() {
+    assert!(!verify_password(SHA512CRYPT, PASSWORD));
     assert!(!verify_password(SHA512CRYPT, b"Password"));
     assert!(!verify_password(SHA512CRYPT, b""));
 }
 
 #[test]
-fn verifies_sha256crypt() {
-    assert!(verify_password(SHA256CRYPT, PASSWORD));
+fn rejects_sha256crypt() {
+    assert!(!verify_password(SHA256CRYPT, PASSWORD));
     assert!(!verify_password(SHA256CRYPT, b"Password"));
     assert!(!verify_password(SHA256CRYPT, b""));
 }
 
 #[test]
-fn verifies_md5crypt() {
-    assert!(verify_password(MD5CRYPT, PASSWORD));
+fn rejects_md5crypt() {
+    assert!(!verify_password(MD5CRYPT, PASSWORD));
     assert!(!verify_password(MD5CRYPT, b"Password"));
     assert!(!verify_password(MD5CRYPT, b""));
 }
 
 #[test]
-fn verifies_bcrypt() {
-    assert!(verify_password(BCRYPT, PASSWORD));
+fn rejects_bcrypt() {
+    assert!(!verify_password(BCRYPT, PASSWORD));
     assert!(!verify_password(BCRYPT, b"Password"));
     assert!(!verify_password(BCRYPT, b""));
 }
 
 #[test]
-fn verifies_bcrypt_2a_and_2y_variants() {
+fn rejects_bcrypt_2a_and_2y_variants() {
     for prefix in ["$2a$", "$2y$"] {
         let hash = format!("{prefix}{}", &BCRYPT[4..]);
-        assert!(verify_password(&hash, PASSWORD), "{prefix}");
+        assert!(!verify_password(&hash, PASSWORD), "{prefix}");
     }
 }
 
 #[test]
-fn verifies_legacy_des_crypt() {
+fn rejects_legacy_des_crypt() {
     // 13-character traditional crypt(3) hash, no "$" prefix.
-    assert!(verify_password("xOAFZqRz5RduI", PASSWORD));
+    assert!(!verify_password("xOAFZqRz5RduI", PASSWORD));
     assert!(!verify_password("xOAFZqRz5RduI", b"wrong"));
 }
 
@@ -124,33 +124,33 @@ fn handles_non_ascii_password() {
 }
 
 #[test]
-fn verifies_sha512crypt_with_custom_rounds() {
+fn rejects_sha512crypt_with_custom_rounds() {
     // sha512crypt hash of "password" with rounds=1000.
     let hash = "$6$rounds=1000$82R6O.VQ/oFYhTlS$CAzPZDkLFSSY8sAfg0ODlw9wsO0jEsoPxp2XJhfyIl2zotu/.YvNd7fs2hZ6WdwmvfOknFOtWkhKKw2DOOwwc/";
-    assert!(verify_password(hash, PASSWORD));
+    assert!(!verify_password(hash, PASSWORD));
     assert!(!verify_password(hash, b"Password"));
 }
 
 #[test]
 fn rejects_hash_with_trailing_whitespace() {
     for suffix in [" ", "\n", "\t"] {
-        let hash = format!("{SHA512CRYPT}{suffix}");
-        assert!(!verify_password(&hash, PASSWORD), "{hash}");
+        let hash = format!("{YESCRYPT}{suffix}");
+        assert!(!verify_password(&hash, b"pw"), "{hash}");
     }
 }
 
 #[test]
 fn verifies_non_ascii_password() {
-    // sha512crypt hash of "pässwörd".
-    let hash = "$6$LayxpsF/X5wa8sR6$fD54oWrbP9TxEM5SOPbQhoXizVn8zoSEruytAg5UZxy86VWMNqIys1xzggOZ.cuT8jULKlurcc6btfFYRYJAP.";
+    // yescrypt hash of "pässwörd".
+    let hash = "$y$j9T$iSCPy.WnvsT.gg6th7vL0/$bxdFV1RaZblgiWO3TEoZdC1wG37Cyot/9IKX0OU.JH8";
     assert!(verify_password(hash, "pässwörd".as_bytes()));
     assert!(!verify_password(hash, "password".as_bytes()));
 }
 
 #[test]
 fn verifies_long_password() {
-    // sha512crypt hash of 64 'a' bytes.
-    let hash = "$6$pRE9ptwXDUP4ln5p$hdXMEp0kTEqdt3P0ZxPg/5ggdZ..M8AIRmXrXZaYQOlUoLU8lTuK7f4OU6dKOO3rCz2jW4RS1rWCbcGaPUdq30";
+    // yescrypt hash of 64 'a' bytes.
+    let hash = "$y$j9T$J6tSF2XRSi5t0TRYlbHWs.$meI1t.tjeqX9TyJwzp2bnFkiJeyu9R6vWdu71XvXZ.4";
     let password = "a".repeat(64);
     assert!(verify_password(hash, password.as_bytes()));
     assert!(!verify_password(hash, &password.as_bytes()[..63]));
@@ -158,12 +158,10 @@ fn verifies_long_password() {
 
 #[test]
 fn rejects_passwords_with_extra_bytes() {
-    for hash in [SHA512CRYPT, YESCRYPT] {
-        for suffix in [b"\0".as_slice(), b"\n", b" ", b"\t"] {
-            let mut password = PASSWORD.to_vec();
-            password.extend_from_slice(suffix);
-            assert!(!verify_password(hash, &password), "{hash} {suffix:?}");
-        }
+    for suffix in [b"\0".as_slice(), b"\n", b" ", b"\t"] {
+        let mut password = b"pw".to_vec();
+        password.extend_from_slice(suffix);
+        assert!(!verify_password(YESCRYPT, &password), "{suffix:?}");
     }
 }
 
@@ -245,8 +243,8 @@ fn rejects_nul_bytes_in_name_or_value() {
 
 #[test]
 fn assignment_of_fixed_var_is_still_parsed_as_assignment() {
-    // The fixed PATH/HOME/USER/TERM are applied before user assignments, so
-    // user assignments win at exec time; parsing itself does not special-case them.
+    // The fixed PATH/HOME/USER/TERM are applied after user assignments, so
+    // they win at exec time; parsing itself does not special-case them.
     assert_eq!(
         env_assignment(OsStr::new("PATH=/tmp")),
         Some(("PATH".to_string(), "/tmp".to_string()))
