@@ -10,6 +10,7 @@ use yescrypt::{PasswordVerifier, Yescrypt};
 const ALLOWED_UIDS: &[u32] = &[1000];
 const PATH: &str = "/run/current-system/sw/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const FAIL_DELAY: Duration = Duration::from_secs(2);
+const USAGE: &str = "usage: lad COMMAND [ARG]...";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let uid = getuid();
@@ -18,7 +19,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let mut args = env::args_os().skip(1);
-    let program = args.next().ok_or("usage: lad COMMAND [ARG]...")?;
+    let program = args.next().ok_or(USAGE)?;
+    if program == "-h" || program == "--help" {
+        println!("{USAGE}");
+        return Ok(());
+    }
 
     authenticate(uid)?;
 

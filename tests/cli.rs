@@ -64,6 +64,51 @@ fn failure_exit_code_is_nonzero_and_stable() {
 }
 
 #[test]
+fn help_flags_print_usage_and_exit_zero() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    for flag in ["-h", "--help"] {
+        let out = run(&[flag]);
+        assert!(out.status.success(), "{flag}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "usage: lad COMMAND [ARG]...\n",
+            "{flag}"
+        );
+        assert!(out.stderr.is_empty(), "{flag}");
+    }
+}
+
+#[test]
+fn help_flag_ignores_extra_arguments() {
+    if !ALLOWED_UIDS.contains(&uid()) {
+        return;
+    }
+
+    let out = run(&["-h", "id", "-u"]);
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "usage: lad COMMAND [ARG]...\n"
+    );
+}
+
+#[test]
+fn help_flag_after_the_program_is_not_parsed() {
+    // Only argv[1] is inspected: `lad sh -h` must pass -h to sh, never print
+    // lad's help.
+    if !ALLOWED_UIDS.contains(&uid()) || uid() == 0 {
+        return;
+    }
+
+    let out = run(&["sh", "-h"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("usage: lad"), "stdout was: {stdout}");
+}
+
+#[test]
 fn non_allowed_uid_is_rejected_before_usage() {
     if ALLOWED_UIDS.contains(&uid()) {
         return; // only meaningful when the runner is not allowlisted
