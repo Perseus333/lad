@@ -124,6 +124,66 @@ fn handles_non_ascii_password() {
 }
 
 #[test]
+fn verifies_sha512crypt_with_custom_rounds() {
+    // sha512crypt hash of "password" with rounds=1000.
+    let hash = "$6$rounds=1000$82R6O.VQ/oFYhTlS$CAzPZDkLFSSY8sAfg0ODlw9wsO0jEsoPxp2XJhfyIl2zotu/.YvNd7fs2hZ6WdwmvfOknFOtWkhKKw2DOOwwc/";
+    assert!(verify_password(hash, PASSWORD));
+    assert!(!verify_password(hash, b"Password"));
+}
+
+#[test]
+fn rejects_hash_with_trailing_whitespace() {
+    for suffix in [" ", "\n", "\t"] {
+        let hash = format!("{SHA512CRYPT}{suffix}");
+        assert!(!verify_password(&hash, PASSWORD), "{hash}");
+    }
+}
+
+#[test]
+fn verifies_non_ascii_password() {
+    // sha512crypt hash of "pässwörd".
+    let hash = "$6$LayxpsF/X5wa8sR6$fD54oWrbP9TxEM5SOPbQhoXizVn8zoSEruytAg5UZxy86VWMNqIys1xzggOZ.cuT8jULKlurcc6btfFYRYJAP.";
+    assert!(verify_password(hash, "pässwörd".as_bytes()));
+    assert!(!verify_password(hash, "password".as_bytes()));
+}
+
+#[test]
+fn verifies_long_password() {
+    // sha512crypt hash of 64 'a' bytes.
+    let hash = "$6$pRE9ptwXDUP4ln5p$hdXMEp0kTEqdt3P0ZxPg/5ggdZ..M8AIRmXrXZaYQOlUoLU8lTuK7f4OU6dKOO3rCz2jW4RS1rWCbcGaPUdq30";
+    let password = "a".repeat(64);
+    assert!(verify_password(hash, password.as_bytes()));
+    assert!(!verify_password(hash, &password.as_bytes()[..63]));
+}
+
+#[test]
+fn rejects_passwords_with_extra_bytes() {
+    for hash in [SHA512CRYPT, YESCRYPT] {
+        for suffix in [b"\0".as_slice(), b"\n", b" ", b"\t"] {
+            let mut password = PASSWORD.to_vec();
+            password.extend_from_slice(suffix);
+            assert!(!verify_password(hash, &password), "{hash} {suffix:?}");
+        }
+    }
+}
+
+#[test]
+fn authenticate_rejects_unknown_uid_before_prompting() {
+    let err = authenticate(Uid::from_raw(u32::MAX)).unwrap_err();
+    assert!(err.to_string().contains("unknown user"), "{err}");
+}
+
+#[test]
+fn authenticate_fails_before_prompting_when_shadow_unreadable() {
+    if getuid().is_root() {
+        return;
+    }
+    let uid = getuid();
+    let err = authenticate(uid).unwrap_err();
+    assert!(err.to_string().contains("Permission denied"), "{err}");
+}
+
+#[test]
 fn parses_env_assignment() {
     assert_eq!(
         env_assignment(OsStr::new("FOO=bar")),

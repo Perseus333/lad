@@ -37,6 +37,11 @@
         ];
       };
 
+      checks.${system}.vm = import ./tests/vm.nix {
+        inherit pkgs;
+        ladModule = self.nixosModules.default;
+      };
+
       nixosModules.default =
         { ... }:
         {
